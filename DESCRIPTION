@@ -29,5 +29,4 @@ Depends:
     vegan,
     parallel,
     doParallel,
-    foreach, 
-    rgeos
+    foreach
