@@ -215,7 +215,8 @@ SpeciesPool <- function(input.data, coords, Mij=NULL, ncores=1, rows=NULL,
 
               ########## FMS additions #######
               ##### Type IIIb
-              IIIb.out <- SAR.IIIb(DT4.matrix, env4@data$AREA, n=99)
+              areas <- env4@data$AREA[match(rownames(DT4.matrix), env4@data$RELEVE_NR)]
+              IIIb.out <- SAR.IIIb(DT4.matrix, areas, n=99)
               y <- IIIb.out$Pooled.Richness
               x1 <- IIIb.out$Sum.area
               ### Arrhenius
