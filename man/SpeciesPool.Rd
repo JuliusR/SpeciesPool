@@ -13,7 +13,7 @@ SpeciesPool(
   t.radius = 20000,
   t.bray = 0.2,
   t.plot.number = 10L,
-  cutoff = c("iChao2", "Gompertz", "Michaelis"),
+  cutoff = c("iChao2", "Gompertz", "Michaelis-Menten", "Asymptotic"),
   verbose = T,
   species.list = F,
   mycrs = NULL,
@@ -37,7 +37,7 @@ SpeciesPool(
 
 \item{t.plot.number}{minimum number of neighbouring relevés for calculating rarefaction curves}
 
-\item{cutoff}{method used to estimate the size of the species pool. Default is 'iChao2', other possible are 'Gompertz' or 'Michaelis'}
+\item{cutoff}{estimator used to size \code{sp.pool.list} when \code{species.list = TRUE}. Use \code{"iChao2"}, \code{"Gompertz"}, \code{"Michaelis-Menten"}, or \code{"Asymptotic"}. Legacy \code{"Michaelis"} is rejected; use \code{"Michaelis-Menten"} for \code{mm.Vm} or \code{"Asymptotic"} to preserve the legacy \code{Asymp} behavior.}
 
 \item{verbose}{logical}
 
@@ -55,7 +55,7 @@ Returns a dataframe containing for each relevé:
 - beals.at.chao -  cut-off of Beals' occurrence likelihood, selected as the ith species corresponding to chao\cr
 - n.plots.area -   number of relevés within a t.radius distance, and t.bray dissimilarity from target relevés for which area data is available\cr
 - arr, gomp, mm, Asymp -   parameter estimates for different empirical non-linear functions fitted to rarefaction curves, with relative AIC\cr
-- sp.pool.list -   list of species compatible with target relevé, i.e. having a Beals' likelihood lower than beals.at.chao\cr
+- sp.pool.list -   list of candidate species rows for the target relevé, selected by decreasing Beals' likelihood and sized by cutoff\cr
 }
 \description{
 For each relevé, this function selects all neighbouring relevés having a similar potential species composition, and fits empirical non-linear functions to rarefaction curves.
