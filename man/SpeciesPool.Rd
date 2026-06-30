@@ -25,7 +25,7 @@ SpeciesPool(
 
 \item{coords}{Either a SpatialPointsDataFrame or a DataFrame with the geographic coordinates of all plots. If SpatialPointsDataframe, it should have Relevé IDs and areas defined in the data. If DataFrame, columns 1:2 should be coordinates (Long, Lat), columns 3:4 should be RelevèIDs and plot area, respectively.}
 
-\item{Mij}{matrix of pairwise likelihood of species co-occurrence (sparse matrices accepted). If not provided, it will be calculated from the data}
+\item{Mij}{matrix of pairwise likelihood of species co-occurrence (sparse matrices accepted). If not provided, it is calculated from input.data with legacy Mij.calc() behavior and warns}
 
 \item{ncores}{integer indicating the number of cores to use. If ncores>1 the calculation will be done in parallel}
 
@@ -59,6 +59,14 @@ Returns a dataframe containing for each relevé:
 }
 \description{
 For each relevé, this function selects all neighbouring relevés having a similar potential species composition, and fits empirical non-linear functions to rarefaction curves.
+}
+\details{
+For backward compatibility, \code{Mij = NULL} is retained. It calculates
+\code{Mij} with legacy \code{Mij.calc(input.data)} behavior and emits migration
+warnings.
+Callers should pass a non-null \code{Mij} from
+\code{Mij.calc_binary_input()} or \code{Mij.calc_weighted_input()}; see
+\code{Mij.calc()} for input contracts.
 }
 \author{
 Francesco Maria Sabatini

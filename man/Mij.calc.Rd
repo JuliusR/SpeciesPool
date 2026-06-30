@@ -2,18 +2,41 @@
 % Please edit documentation in R/Mij.calc.R
 \name{Mij.calc}
 \alias{Mij.calc}
+\alias{Mij.calc_binary_input}
+\alias{Mij.calc_weighted_input}
 \title{Pairwise likelihood of species co-occurrence}
 \usage{
 Mij.calc(dt, verbose = F)
+
+Mij.calc_binary_input(dt, verbose = F)
+
+Mij.calc_weighted_input(dt, verbose = F)
 }
 \arguments{
 \item{dt}{A data.frame with three columns: releve ID, species ID, and abundance}
+
+\item{verbose}{logical; prints conversion and progress messages}
 }
 \value{
 Returns a square matrix of the likelihood of pairwise species co-occurrence
 }
 \description{
 Intermediate step to calculate Beals' smoothing
+\describe{
+\item{\code{Mij.calc_binary_input()}}{Calculate Mij from binary 0/1 input.}
+\item{\code{Mij.calc_weighted_input()}}{Calculate Mij from numeric weights without binarizing.}
+}
+}
+\details{
+\code{Mij.calc()} is the legacy interface. It is deprecated because it
+chooses binary or weighted handling from the input values: it binarizes with
+\code{> 0} only when none of the values is exactly \code{0} or \code{1};
+otherwise it uses the numeric values as weights.
+\code{Mij.calc_binary_input()} requires the third input column to contain only
+\code{0} and \code{1}, with no missing values and no duplicate releve/species
+rows. \code{Mij.calc_weighted_input()} requires finite non-negative numeric
+weights, with no missing values and no duplicate releve/species rows. It does
+not binarize internally.
 }
 \author{
 Francesco Maria Sabatini

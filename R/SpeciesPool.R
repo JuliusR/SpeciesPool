@@ -5,7 +5,7 @@
 #' @author Helge Bruelheide
 #' @param input.data data.frame of species abundances across relevés. It should have three columns: one with Relevé IDs, one with Species ID, and one with species abundance/cover values
 #' @param coords Either a SpatialPointsDataFrame or a DataFrame with the geographic coordinates of all plots. If SpatialPointsDataframe, it should have Relevé IDs and areas defined in the data. If DataFrame, columns 1:2 should be coordinates (Long, Lat), columns 3:4 should be RelevèIDs and plot area, respectively.
-#' @param Mij matrix of pairwise likelihood of species co-occurrence (sparse matrices accepted). If not provided, it will be calculated from the data
+#' @param Mij matrix of pairwise likelihood of species co-occurrence (sparse matrices accepted). If not provided, it is calculated from input.data with legacy Mij.calc() behavior and warns
 #' @param ncores integer indicating the number of cores to use. If ncores>1 the calculation will be done in parallel
 #' @param rows a vector of integers indicating on which plots of the input.data the function should run
 #' @param t.radius threshold of geographic buffer around target relevé
@@ -24,6 +24,11 @@
 #' - n.plots.area -   number of relevés within a t.radius distance, and t.bray dissimilarity from target relevés for which area data is available\cr
 #' - arr, gomp, mm, Asymp -   parameter estimates for different empirical non-linear functions fitted to rarefaction curves, with relative AIC\cr
 #' - sp.pool.list -   list of species compatible with target relevé, i.e. having a Beals' likelihood lower than beals.at.chao\cr
+#' @details For backward compatibility, `Mij = NULL` is retained. It calculates
+#' `Mij` with legacy `Mij.calc(input.data)` behavior and emits migration
+#' warnings.
+#' Callers should pass a non-null `Mij` from `Mij.calc_binary_input()` or
+#' `Mij.calc_weighted_input()`; see `Mij.calc()` for input contracts.
 #' @export
 #' @examples
 
@@ -66,6 +71,12 @@ SpeciesPool <- function(input.data, coords, Mij=NULL, ncores=1, rows=NULL,
 
   #calculate Mij matrix, if it is not provided
   if(is.null(Mij)) {
+    warning(
+      "SpeciesPool(Mij = NULL) uses legacy input-dependent Mij calculation. ",
+      "Pass a non-null Mij from Mij.calc_binary_input() or ",
+      "Mij.calc_weighted_input().",
+      call. = FALSE
+    )
     Mij <- Mij.calc(input.data)
     if(verbose) print("Mij matrix not specified - calculating it")
   }
