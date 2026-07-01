@@ -5,13 +5,13 @@
 #' @author Helge Bruelheide
 #' @param input.data data.frame of species abundances across relevés. It should have three columns: one with Relevé IDs, one with Species ID, and one with species abundance/cover values
 #' @param coords Either a SpatialPointsDataFrame or a DataFrame with the geographic coordinates of all plots. If SpatialPointsDataframe, it should have Relevé IDs and areas defined in the data. If DataFrame, columns 1:2 should be coordinates (Long, Lat), columns 3:4 should be RelevèIDs and plot area, respectively.
-#' @param Mij matrix of pairwise likelihood of species co-occurrence (sparse matrices accepted). If not provided, it will be calculated from the data
+#' @param Mij matrix of pairwise likelihood of species co-occurrence (sparse matrices accepted). If not provided, it is calculated from input.data with legacy Mij.calc() behavior and warns
 #' @param ncores integer indicating the number of cores to use. If ncores>1 the calculation will be done in parallel
 #' @param rows a vector of integers indicating on which plots of the input.data the function should run
 #' @param t.radius threshold of geographic buffer around target relevé
 #' @param t.bray threshold of Bray-Curtis dissimilarity for selecting relevés compositionally similar to target relevé
 #' @param t.plot.number minimum number of neighbouring relevés for calculating rarefaction curves
-#' @param cutoff method used to estimate the size of the species pool. Default is 'iChao2', other possible are 'Gompertz' or 'Michaelis'
+#' @param cutoff estimator used to size `sp.pool.list` when `species.list = TRUE`. Use `"iChao2"`, `"Gompertz"`, `"Michaelis-Menten"`, or `"Asymptotic"`. Legacy `"Michaelis"` is rejected; use `"Michaelis-Menten"` for `mm.Vm` or `"Asymptotic"` to preserve the legacy `Asymp` behavior.
 #' @param verbose logical
 #' @param species.list logical: Should the list of species composing the species pool be returned?
 #' @param mycrs a CRS object defining the coordinate reference of coords, if coords is a data.frame
@@ -23,7 +23,12 @@
 #' - beals.at.chao -  cut-off of Beals' occurrence likelihood, selected as the ith species corresponding to chao\cr
 #' - n.plots.area -   number of relevés within a t.radius distance, and t.bray dissimilarity from target relevés for which area data is available\cr
 #' - arr, gomp, mm, Asymp -   parameter estimates for different empirical non-linear functions fitted to rarefaction curves, with relative AIC\cr
-#' - sp.pool.list -   list of species compatible with target relevé, i.e. having a Beals' likelihood lower than beals.at.chao\cr
+#' - sp.pool.list -   list of candidate species rows for the target relevé, selected by decreasing Beals' likelihood and sized by cutoff\cr
+#' @details For backward compatibility, `Mij = NULL` is retained. It calculates
+#' `Mij` with legacy `Mij.calc(input.data)` behavior and emits migration
+#' warnings.
+#' Callers should pass a non-null `Mij` from `Mij.calc_binary_input()` or
+#' `Mij.calc_weighted_input()`; see `Mij.calc()` for input contracts.
 #' @export
 #' @examples
 
@@ -31,7 +36,7 @@
 
 SpeciesPool <- function(input.data, coords, Mij=NULL, ncores=1, rows=NULL,
                               t.radius=20000, t.bray=0.2, t.plot.number=10L,
-                        cutoff=c("iChao2", "Gompertz", "Michaelis"),
+                        cutoff=c("iChao2", "Gompertz", "Michaelis-Menten", "Asymptotic"),
                         verbose=T, species.list=F, mycrs=NULL, lonlat=NULL) {
 
   ##validity check
@@ -57,15 +62,32 @@ SpeciesPool <- function(input.data, coords, Mij=NULL, ncores=1, rows=NULL,
   coords@data$RELEVE_NR <- as.character(coords@data$RELEVE_NR)
   if(t.bray <0 | t.bray>1) stop("t.bray should be comprised between 0 and 1")
   #if(!is.numeric(t.plot.number)) stop("t.plot.number should be an integer number")
-  if(length(cutoff)>1){
-    cutoff <- "iChao2"
-    if(verbose==T) {print("cutoff is not defined. Using default iChao2")}
+  if(length(cutoff)!=1){
+    if(missing(cutoff)) {
+      cutoff <- "iChao2"
+      if(verbose==T) {print("cutoff is not defined. Using default iChao2")}
+    } else stop("cutoff should be a single value")
   }
-  if(!cutoff %in% c("iChao2", "Gompertz", "Michaelis")) stop("Valid cutoffs include: iChao2 (default), Gompertz, Michaelis")
+  cutoff <- as.character(cutoff)
+  if(identical(cutoff, "Michaelis")) stop("cutoff = \"Michaelis\" is rejected because legacy SpeciesPool() used Asymp, not mm.Vm. Use cutoff = \"Michaelis-Menten\" for mm.Vm or cutoff = \"Asymptotic\" for Asymp")
+  cutoff.columns <- c(
+    "iChao2" = "iChao2",
+    "Gompertz" = "gomp.Asym",
+    "Michaelis-Menten" = "mm.Vm",
+    "Asymptotic" = "Asymp"
+  )
+  if(!cutoff %in% names(cutoff.columns)) stop("Valid cutoffs include: iChao2 (default), Gompertz, Michaelis-Menten, Asymptotic")
+  cutoff0 <- cutoff.columns[[cutoff]]
   ## end of validity check
 
   #calculate Mij matrix, if it is not provided
   if(is.null(Mij)) {
+    warning(
+      "SpeciesPool(Mij = NULL) uses legacy input-dependent Mij calculation. ",
+      "Pass a non-null Mij from Mij.calc_binary_input() or ",
+      "Mij.calc_weighted_input().",
+      call. = FALSE
+    )
     Mij <- Mij.calc(input.data)
     if(verbose) print("Mij matrix not specified - calculating it")
   }
@@ -204,7 +226,8 @@ SpeciesPool <- function(input.data, coords, Mij=NULL, ncores=1, rows=NULL,
 
               ########## FMS additions #######
               ##### Type IIIb
-              IIIb.out <- SAR.IIIb(DT4.matrix, env4@data$AREA, n=99)
+              areas <- env4@data$AREA[match(rownames(DT4.matrix), env4@data$RELEVE_NR)]
+              IIIb.out <- SAR.IIIb(DT4.matrix, areas, n=99)
               y <- IIIb.out$Pooled.Richness
               x1 <- IIIb.out$Sum.area
               ### Arrhenius
@@ -263,9 +286,6 @@ SpeciesPool <- function(input.data, coords, Mij=NULL, ncores=1, rows=NULL,
               }
             }
             # store species pool in data table  #we do it out of the loop
-            cutoff0 <- ifelse(cutoff=="iChao2", "iChao2",
-                              ifelse(cutoff=="Gompertz", "gomp.Asym",
-                                     "Asymp"))
             if(species.list==T & !is.na(as.numeric(result %>%
                                   dplyr::select(all_of(cutoff0)))) ){
                 result <-  result %>%
